@@ -8,8 +8,8 @@ let selectedCommon={water:"",food:"",bedding:""};
 let currentMeasurementCage=0,currentDosingCage=0;
 const $=id=>document.getElementById(id);
 
-function animal(index=0){return{color:DEFAULT_COLORS[index]||"",measurer:"",recorder:"",isoMeasure:"",rightThickness:"",rightWidth:"",leftThickness:"",leftWidth:"",weight:"",measurementMemo:"",dosingPresence:"",isoDose:"",syringesUsed:"",syringesDiscarded:"",dosingPeriod:"",dosingSite:"",dosingDrug:"",drugConcentration:"",dosingMemo:""}}
-function cage(){return{cageNumber:"",dosingDefaults:{dosingPresence:"",dosingPeriod:"",dosingSite:"",dosingDrug:"",drugConcentration:""},animals:[animal(0)]}}
+function animal(index=0){return{color:DEFAULT_COLORS[index]||"",measurer:"",recorder:"",isoMeasure:"",rightThickness:"",rightWidth:"",leftThickness:"",leftWidth:"",weight:"",measurementMemo:"",dosingPresence:"",dosingTime:"",dosingVolume:"",isoDose:"",syringesUsed:"",syringesDiscarded:"",dosingPeriod:"",dosingSite:"",dosingDrug:"",drugConcentration:"",dosingMemo:""}}
+function cage(){return{cageNumber:"",dosingDefaults:{dilutionTime:"",dosingPresence:"",dosingPeriod:"",dosingSite:"",dosingDrug:"",drugConcentration:""},animals:[animal(0)]}}
 function createEmptySession(){return{common:{date:"",expNo:"",infectionWeeks:"",water:"",food:"",bedding:"",memo:""},cages:[cage()]}}
 function loadJSON(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch{return f}}
 function saveJSON(k,v){localStorage.setItem(k,JSON.stringify(v))}
@@ -89,19 +89,21 @@ function renderMeasurement(){
 $("measurementCageNumber").addEventListener("input",()=>session.cages[currentMeasurementCage].cageNumber=$("measurementCageNumber").value);
 
 function dosingFieldsHtml(a,index){
- return `<label>投与時イソフルラン量<div class="unit-input"><input type="number" inputmode="numeric" step="1" class="d-iso-dose"><span>µL</span></div></label>
+ return `<label>投与時刻（24時間表記）<input type="text" inputmode="text" placeholder="10:30" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" class="d-time"></label>
+ <label>投与時イソフルラン量<div class="unit-input"><input type="number" inputmode="numeric" step="1" class="d-iso-dose"><span>µL</span></div></label>
  <div class="grid2">
  <label>使用シリンジ数<div class="unit-input"><input type="number" inputmode="numeric" step="1" class="d-syr-used"><span>本</span></div></label>
  <label>廃棄シリンジ数<div class="unit-input"><input type="number" inputmode="numeric" step="1" class="d-syr-discarded"><span>本</span></div></label>
  </div>
  <label>投与期間<select class="d-period"><option value="">未選択</option><option>投与中</option><option>感染のみ</option><option>投与開始</option><option>終了</option></select></label>
- <label>投与部位<select class="d-site"><option value="">未選択</option><option>皮下</option><option>感染部位</option><option>経口</option><option>腹腔内</option></select></label>
+ <label>投与部位<select class="d-site"><option value="">未選択</option><option>皮下</option><option>感染部位</option><option>経口</option><option>腹腔内</option><option>静脈内</option></select></label>
  <label>投与薬剤<select class="d-drug"><option value="">未選択</option><option>OnA</option><option>AmB</option></select></label>
- <label>薬剤濃度<div class="unit-input"><input type="number" inputmode="decimal" step="any" class="d-conc"><span>µg/kg</span></div></label>`;
+ <label>薬剤濃度<div class="unit-input"><input type="number" inputmode="decimal" step="any" class="d-conc"><span>µg/kg</span></div></label>
+ <label>投与した液量（µL）<div class="unit-input"><input type="number" inputmode="decimal" step="any" min="0" class="d-volume"><span>µL</span></div></label>`;
 }
 
 const COMMON_DOSING_FIELDS=["dosingPeriod","dosingSite","dosingDrug","drugConcentration"];
-const DOSING_DATA_FIELDS=["isoDose","syringesUsed","syringesDiscarded",...COMMON_DOSING_FIELDS];
+const DOSING_DATA_FIELDS=["dosingTime","dosingVolume","isoDose","syringesUsed","syringesDiscarded",...COMMON_DOSING_FIELDS];
 function applyCageDosing(c,key,value){
   if(!c.dosingDefaults)c.dosingDefaults={};
   c.dosingDefaults[key]=value;
@@ -114,8 +116,11 @@ function applyCageDosing(c,key,value){
   });
 }
 function renderCageDosingDefaults(c){
-  const defaults=c.dosingDefaults||(c.dosingDefaults={dosingPresence:"",dosingPeriod:"",dosingSite:"",dosingDrug:"",drugConcentration:""});
+  const defaults=c.dosingDefaults||(c.dosingDefaults={dilutionTime:"",dosingPresence:"",dosingPeriod:"",dosingSite:"",dosingDrug:"",drugConcentration:""});
   const root=$("dosingCageDefaults");
+  const dilutionTime=root.querySelector(".c-dilution-time");
+  dilutionTime.value=defaults.dilutionTime??"";
+  dilutionTime.oninput=()=>{defaults.dilutionTime=dilutionTime.value};
   const presence=root.querySelector(".c-dosing-presence");
   setupSegmented(presence,v=>{applyCageDosing(c,"dosingPresence",v);renderDosing()});
   syncSegmented(presence,defaults.dosingPresence||"");
@@ -161,7 +166,7 @@ function renderDosing(){
    const fields=root.querySelector(".dosing-fields");
    if(a.dosingPresence==="あり"){
      fields.innerHTML=dosingFieldsHtml(a,index);
-     const bindings=[[".d-iso-dose","isoDose",intBlank],[".d-syr-used","syringesUsed",intBlank],[".d-syr-discarded","syringesDiscarded",intBlank],[".d-period","dosingPeriod",v=>v],[".d-site","dosingSite",v=>v],[".d-drug","dosingDrug",v=>v],[".d-conc","drugConcentration",v=>v]];
+     const bindings=[[".d-time","dosingTime",v=>v],[".d-volume","dosingVolume",v=>v],[".d-iso-dose","isoDose",intBlank],[".d-syr-used","syringesUsed",intBlank],[".d-syr-discarded","syringesDiscarded",intBlank],[".d-period","dosingPeriod",v=>v],[".d-site","dosingSite",v=>v],[".d-drug","dosingDrug",v=>v],[".d-conc","drugConcentration",v=>v]];
      bindings.forEach(([sel,key,transform])=>{
        const e=fields.querySelector(sel);e.value=a[key]??"";
        ["input","change"].forEach(evt=>e.addEventListener(evt,()=>{
@@ -203,7 +208,7 @@ $("dosingNo").addEventListener("click",()=>{
  $("dosingDecisionModal").classList.add("hidden");
  session.cages.forEach(c=>c.animals.forEach(a=>{
    a.dosingPresence="なし";
-   ["isoDose","syringesUsed","syringesDiscarded","dosingPeriod","dosingSite","dosingDrug","drugConcentration","dosingMemo"].forEach(k=>a[k]="");
+   [...DOSING_DATA_FIELDS,"dosingMemo"].forEach(k=>a[k]="");
  }));
  saveCurrentDay();
 });
@@ -214,6 +219,8 @@ $("dosingNextCage").addEventListener("click",()=>{if(currentDosingCage<session.c
 
 function buildMemo(c,m,d){const p=[];if(c?.trim())p.push(c.trim());if(m?.trim())p.push(`計測：${m.trim()}`);if(d?.trim())p.push(`投与：${d.trim()}`);return p.join(" / ")}
 function saveCurrentDay(){
+ const invalid=document.querySelector('#stepDosing.active .c-dilution-time:invalid, #stepDosing.active .d-time:invalid, #stepDosing.active .d-volume:invalid');
+ if(invalid){invalid.reportValidity();return}
  captureCommon();session.cages.forEach(c=>c.animals.forEach(normalizeAnimal));
  const rows=[];
  session.cages.forEach(c=>c.animals.forEach(a=>rows.push({
@@ -221,6 +228,7 @@ function saveCurrentDay(){
    date:session.common.date,expNo:session.common.expNo,cage:c.cageNumber,color:a.color,
    water:session.common.water,food:session.common.food,bedding:session.common.bedding,
    infectionWeeks:session.common.infectionWeeks,rightThickness:a.rightThickness,rightWidth:a.rightWidth,leftThickness:a.leftThickness,leftWidth:a.leftWidth,weight:a.weight,
+   dilutionTime:c.dosingDefaults?.dilutionTime??"",dosingTime:a.dosingTime??"",dosingVolume:a.dosingVolume??"",
    isoMeasure:a.isoMeasure,isoDose:a.isoDose,syringesUsed:a.syringesUsed,syringesDiscarded:a.syringesDiscarded,
    dosingPeriod:a.dosingPeriod,dosingSite:a.dosingSite,dosingDrug:a.dosingDrug,drugConcentration:a.drugConcentration,
    measurer:a.measurer,recorder:a.recorder,memo:buildMemo(session.common.memo,a.measurementMemo,a.dosingMemo),dosingPresence:a.dosingPresence
@@ -309,9 +317,9 @@ function renderSavedTable(){
 function updateSelectionStatus(){$("selectionStatus").textContent=`${selectedRecordIds.size}件選択中`}
 function csvEscape(v){if(v===null||v===undefined||v==="")return"";return `"${String(v).replaceAll('"','""')}"`}
 function exportCSVRows(rows, filename="experiment_data.csv"){
- const header=["年月日","EXP No.","ケージ番号","色","水","餌","床敷き","感染週数","右足厚さ (mm)","右足幅 (mm)","左足厚さ (mm)","左足幅 (mm)","体重 (g)","計測時イソフルラン量 (µL)","投与時イソフルラン量 (µL)","使用シリンジ数 (本)","廃棄シリンジ数 (本)","投与期間","投与部位","投与薬剤","薬剤濃度 (µg/kg)","測定者","計測記録者","","備考"];
+ const header=["年月日","EXP No.","ケージ番号","色","水","餌","床敷き","感染週数","右足厚さ (mm)","右足幅 (mm)","左足厚さ (mm)","左足幅 (mm)","体重 (g)","計測時イソフルラン量 (µL)","投与時イソフルラン量 (µL)","使用シリンジ数 (本)","廃棄シリンジ数 (本)","投与期間","投与部位","投与薬剤","薬剤濃度 (µg/kg)","測定者","計測記録者","","備考","希釈時間","投与時刻","投与した液量 (µL)"];
  const lines=[header.map(csvEscape).join(",")];
- rows.forEach(r=>lines.push([r.date,r.expNo,r.cage,r.color,r.water,r.food,r.bedding,r.infectionWeeks,r.rightThickness,r.rightWidth,r.leftThickness,r.leftWidth,r.weight,r.isoMeasure,r.isoDose,r.syringesUsed,r.syringesDiscarded,r.dosingPeriod,r.dosingSite,r.dosingDrug,r.drugConcentration,r.measurer,r.recorder,"",r.memo].map(csvEscape).join(",")));
+ rows.forEach(r=>lines.push([r.date,r.expNo,r.cage,r.color,r.water,r.food,r.bedding,r.infectionWeeks,r.rightThickness,r.rightWidth,r.leftThickness,r.leftWidth,r.weight,r.isoMeasure,r.isoDose,r.syringesUsed,r.syringesDiscarded,r.dosingPeriod,r.dosingSite,r.dosingDrug,r.drugConcentration,r.measurer,r.recorder,"",r.memo,r.dilutionTime,r.dosingTime,r.dosingVolume].map(csvEscape).join(",")));
  downloadBlob("\uFEFF"+lines.join("\r\n"),filename,"text/csv;charset=utf-8")
 }
 function exportCSV(){exportCSVRows(savedRecords,"experiment_data.csv")}
@@ -340,3 +348,4 @@ $("collapseAllMeasurement").addEventListener("click",()=>setAllPanels("measureme
 $("expandAllMeasurement").addEventListener("click",()=>setAllPanels("measurementAnimals",true));
 $("collapseAllDosing").addEventListener("click",()=>setAllPanels("dosingAnimals",false));
 $("expandAllDosing").addEventListener("click",()=>setAllPanels("dosingAnimals",true));
+
