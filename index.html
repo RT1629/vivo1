@@ -108,9 +108,10 @@
           </div>
         </fieldset>
         <label>投与期間<select class="c-period"><option value="">未選択</option><option>投与中</option><option>感染のみ</option><option>投与開始</option><option>終了</option></select></label>
-        <label>投与部位<select class="c-site"><option value="">未選択</option><option>皮下</option><option>感染部位</option><option>経口</option><option>腹腔内</option></select></label>
+        <label>投与部位<select class="c-site"><option value="">未選択</option><option>皮下</option><option>感染部位</option><option>経口</option><option>腹腔内</option><option>静脈内</option></select></label>
         <label>投与薬剤<select class="c-drug"><option value="">未選択</option><option>OnA</option><option>AmB</option></select></label>
         <label>薬剤濃度<div class="unit-input"><input type="number" inputmode="decimal" step="any" class="c-conc"><span>µg/kg</span></div></label>
+        <label>希釈時間（24時間表記）<input type="text" placeholder="10:30" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" class="c-dilution-time"></label>
       </div>
 
       <div class="collapse-controls">
@@ -252,3 +253,4 @@ if ("serviceWorker" in navigator) {
 </script>
 </body>
 </html>
+
